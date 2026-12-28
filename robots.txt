@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://bornr791-afk.github.io/tips-latihan/sitemap.xml
