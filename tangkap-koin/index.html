@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tangkap Koin! Game 30 Detik</title>
+<meta name="description" content="Game gratis di browser: geser keranjang, tangkap koin, hindari bom. Koin adalah poin skor.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tangkap Koin!">
+<meta property="og:description" content="30 detik, satu jari. Tangkap koin, hindari bom, kejar skor tertinggi.">
+<meta property="og:url" content="https://bornr791-afk.github.io/tips-latihan/tangkap-koin/">
+<meta property="og:image" content="https://bornr791-afk.github.io/tips-latihan/tangkap-koin/cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root{
+    --bg:#0b1f3a; --panel:#10294d; --panel2:#16345f; --text:#f4f7ff; --muted:#b9c8e4;
+    --gold:#facc15; --gold2:#f59e0b; --green:#22c55e; --red:#ef4444; --line:rgba(255,255,255,.16);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(900px 600px at 50% -10%,#1d4e89,var(--bg));color:var(--text);min-height:100vh}
+  .wrap{max-width:480px;margin:0 auto;padding:16px 14px 36px}
+  h1{margin:4px 0 2px;font-size:34px;letter-spacing:.5px;text-align:center}
+  h1 .coin{color:var(--gold)}
+  .sub{text-align:center;color:var(--muted);margin:0 0 14px;font-size:15px}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .mode{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:14px;padding:10px 8px;font:inherit;cursor:pointer;text-align:center}
+  .mode strong{display:block;font-size:16px}
+  .mode span{font-size:12px;color:var(--muted)}
+  .mode.active{background:var(--panel2);border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+  .hud{display:flex;justify-content:space-between;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px;font-size:15px}
+  .hud b{color:var(--gold);font-variant-numeric:tabular-nums}
+  canvas{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line);touch-action:none;cursor:pointer;background:#123}
+  .msg{min-height:24px;text-align:center;color:var(--muted);margin:10px 0 6px;font-size:15px}
+  .row{display:flex;gap:8px}
+  button.main{flex:1;appearance:none;border:0;border-radius:14px;padding:14px;font:inherit;font-weight:800;font-size:17px;background:linear-gradient(180deg,var(--gold),var(--gold2));color:#3a2400;cursor:pointer}
+  button.ghost{appearance:none;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font:inherit;font-weight:700;background:var(--panel);color:var(--text);cursor:pointer}
+  button:disabled{opacity:.55;cursor:default}
+  .adbox{margin-top:16px;border:1px dashed var(--line);border-radius:14px;padding:14px;text-align:center;background:rgba(255,255,255,.04)}
+  .adbox .label{font-size:11px;letter-spacing:2px;color:var(--muted);margin-bottom:8px}
+  .adbox a{display:inline-block;background:var(--green);color:#06280f;font-weight:800;text-decoration:none;border-radius:12px;padding:12px 22px}
+  .adbox p{margin:8px 0 0;font-size:13px;color:var(--muted)}
+  .card{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .card h2{margin:0 0 8px;font-size:18px}
+  .card p,.card li{color:var(--muted);line-height:1.55;font-size:15px}
+  .card ul{margin:6px 0;padding-left:20px}
+  .prize{border-color:rgba(250,204,21,.55)}
+  .prize .status{color:var(--gold);font-weight:700}
+  details{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  summary{cursor:pointer;font-weight:700}
+  details p,details li{color:var(--muted);line-height:1.55;font-size:14px}
+  footer{text-align:center;color:var(--muted);font-size:13px;margin-top:20px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TANGKAP <span class="coin">KOIN!</span></h1>
+  <p class="sub">Geser keranjang, tangkap koin, hindari bom.</p>
+
+  <div class="modes" role="group" aria-label="Pilih mode">
+    <button class="mode active" id="mode-free" type="button"><strong>Mode Bebas</strong><span>30 detik, pola acak</span></button>
+    <button class="mode" id="mode-contest" type="button"><strong>Mode Lomba</strong><span>60 detik, pola sama untuk semua</span></button>
+  </div>
+
+  <div class="hud">
+    <span>Skor <b id="score">0</b></span>
+    <span>Nyawa <b id="lives">3</b></span>
+    <span>Waktu <b id="time">30</b></span>
+    <span>Terbaik <b id="best">0</b></span>
+  </div>
+
+  <canvas id="game" width="420" height="560" aria-label="Area game Tangkap Koin"></canvas>
+  <div class="msg" id="msg">Tekan Mulai, lalu geser jari atau mouse. Di keyboard pakai tombol panah.</div>
+
+  <div class="row">
+    <button class="main" id="start" type="button">Mulai main</button>
+    <button class="ghost" id="pause" type="button" disabled>Jeda</button>
+    <button class="ghost" id="sound" type="button" aria-label="Suara nyala atau mati">Suara: nyala</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="ghost" id="share" type="button" style="flex:1" disabled>Bagikan skor</button>
+  </div>
+
+  <!-- ADSTERRA BANNER: tempel kode unit banner (mis. 320x50) di dalam kotak ini saat publish.
+       Jangan pasang popunder di area game. -->
+  <div class="adbox" id="adbox">
+    <div class="label">SPONSOR</div>
+    <div id="ad-slot">
+      <p>Ruang iklan banner tampil di sini, di bawah game.</p>
+    </div>
+    <p id="sponsor-wrap" hidden><a id="sponsor-link" href="#" target="_blank" rel="noopener sponsored">Lihat sponsor</a></p>
+    <p>Main lagi selalu gratis, tidak wajib klik iklan.</p>
+  </div>
+
+  <section class="card prize">
+    <h2>Dana hadiah lomba</h2>
+    <p class="status" id="prize-status">Sedang dikumpulkan dari hasil iklan.</p>
+    <p>Lomba berhadiah dibuka setelah dana hadiah cukup terkumpul. Nominal hadiah, periode lomba, dan cara kirim bukti akan diumumkan di halaman ini sebelum lomba dimulai. Selama belum diumumkan, mode lomba adalah latihan dan belum berhadiah.</p>
+  </section>
+
+  <section class="card">
+    <h2>Cara main</h2>
+    <ul>
+      <li>Koin emas <b>+10 poin</b>, permata <b>+50 poin</b>.</li>
+      <li>Bom mengurangi 1 nyawa. Nyawa awal 3.</li>
+      <li>Menangkap 5 kali beruntun tanpa kena bom memberi bonus combo.</li>
+      <li>Koin di game ini adalah <b>poin skor</b>, bukan uang dan tidak bisa ditarik.</li>
+    </ul>
+  </section>
+
+  <details>
+    <summary>Aturan lomba skor tertinggi (saat hadiah dibuka)</summary>
+    <ul>
+      <li>Mode lomba memakai pola koin dan bom yang sama untuk semua peserta pada periode yang sama. Kode lomba tampil di layar game.</li>
+      <li>Bukti skor berupa video rekaman layar penuh dari sebelum mulai sampai layar selesai, tanpa potongan. Screenshot saja tidak diterima.</li>
+      <li>Satu orang satu entri per periode. Skor yang mustahil, video hasil editan, atau memakai alat bantu otomatis akan didiskualifikasi.</li>
+      <li>Pemenang adalah skor tertinggi yang lolos pemeriksaan. Hadiah saldo e-wallet dikirim ke pemenang secara pribadi; penyelenggara tidak pernah meminta PIN, OTP, atau kata sandi.</li>
+      <li>Peserta harus berdomisili di Indonesia dan berusia minimal 17 tahun untuk menerima hadiah e-wallet.</li>
+    </ul>
+  </details>
+
+  <footer>
+    Game gratis di browser, tanpa install.<br>
+    Koin = poin skor. Hadiah hanya untuk pemenang lomba yang diumumkan resmi di halaman ini.
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ===== Konfigurasi publish =====
+   sponsorUrl: isi Smartlink Adsterra saat publish. Kosong = tombol sponsor disembunyikan.
+   contestCode / contestSeed: ganti setiap periode lomba baru.
+   prizeStatus: ubah hanya setelah dana hadiah benar-benar tersedia. */
+const CONFIG = {
+  sponsorUrl: "",
+  contestCode: "LATIHAN-01",
+  contestSeed: 20270101,
+  prizeStatus: "Sedang dikumpulkan dari hasil iklan."
+};
+
+const W = 420, H = 560, BASKET_W = 88, BASKET_Y = 500;
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const els = {
+  score: document.getElementById("score"), lives: document.getElementById("lives"),
+  time: document.getElementById("time"), best: document.getElementById("best"),
+  msg: document.getElementById("msg"), start: document.getElementById("start"),
+  pause: document.getElementById("pause"), sound: document.getElementById("sound"),
+  share: document.getElementById("share"),
+  modeFree: document.getElementById("mode-free"), modeContest: document.getElementById("mode-contest")
+};
+
+document.getElementById("prize-status").textContent = CONFIG.prizeStatus;
+if (CONFIG.sponsorUrl) {
+  const a = document.getElementById("sponsor-link");
+  a.href = CONFIG.sponsorUrl;
+  document.getElementById("sponsor-wrap").hidden = false;
+}
+
+/* RNG deterministik untuk pola lomba yang sama bagi semua peserta */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function buildContestSchedule(seed, duration) {
+  const rnd = mulberry32(seed);
+  const schedule = [];
+  let t = 0.4;
+  while (t < duration - 1.2) {
+    const r = rnd();
+    schedule.push({
+      at: t,
+      x: 30 + rnd() * (W - 60),
+      type: r < 0.14 ? "bomb" : (r < 0.24 ? "gem" : "coin"),
+      speed: 185 + rnd() * 80 + t * 1.6
+    });
+    t += Math.max(0.42, 0.72 - t * 0.004);
+  }
+  return schedule;
+}
+
+let mode = "free";
+let playing = false, paused = false;
+let basketX = W / 2, items = [], particles = [], floaters = [];
+let score = 0, lives = 3, timeLeft = 30, elapsed = 0, streak = 0;
+let lastTs = 0, spawnTimer = 0, schedule = [], scheduleIdx = 0, shake = 0;
+let keys = {};
+let soundOn = true, audioCtx = null;
+
+function duration() { return mode === "contest" ? 60 : 30; }
+function bestKey() { return "tangkap-koin-best-" + mode; }
+function loadBest() {
+  try { return Number(localStorage.getItem(bestKey()) || 0); } catch (e) { return 0; }
+}
+function saveBest() {
+  try { if (score > loadBest()) localStorage.setItem(bestKey(), String(score)); } catch (e) {}
+}
+function hud() {
+  els.score.textContent = score;
+  els.lives.textContent = lives;
+  els.time.textContent = Math.ceil(Math.max(0, timeLeft));
+  els.best.textContent = Math.max(loadBest(), score);
+}
+function beep(freq, dur, type, gain) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain || 0.08, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) {}
+}
+function burst(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    const a = Math.random() * Math.PI * 2, s = 40 + Math.random() * 110;
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, life: 0.5, color });
+  }
+}
+function drawBackground() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#173a6b"); g.addColorStop(0.72, "#1d6f77"); g.addColorStop(1, "#14532d");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(255,255,255,.16)";
+  [[60, 56], [200, 38], [340, 70]].forEach(([x, y]) => {
+    ctx.beginPath();
+    ctx.arc(x, y, 24, 0, Math.PI * 2); ctx.arc(x + 28, y + 5, 19, 0, Math.PI * 2); ctx.arc(x - 28, y + 6, 18, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.fillStyle = "rgba(0,0,0,.20)"; ctx.fillRect(0, H - 28, W, 28);
+  if (mode === "contest") {
+    ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(0, 0, W, 30);
+    ctx.fillStyle = "#facc15"; ctx.font = "bold 15px system-ui,sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("KODE LOMBA: " + CONFIG.contestCode, W / 2, 16);
+  }
+}
+function drawBasket() {
+  ctx.save(); ctx.translate(basketX, BASKET_Y);
+  ctx.fillStyle = "#8b5a2b";
+  ctx.beginPath();
+  ctx.moveTo(-BASKET_W / 2, 0); ctx.lineTo(BASKET_W / 2, 0);
+  ctx.lineTo(BASKET_W / 2 - 12, 40); ctx.lineTo(-BASKET_W / 2 + 12, 40);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#c98a3d"; ctx.fillRect(-BASKET_W / 2 - 5, -9, BASKET_W + 10, 14);
+  ctx.strokeStyle = "rgba(70,35,5,.55)"; ctx.lineWidth = 3;
+  [-26, 0, 26].forEach(x => { ctx.beginPath(); ctx.moveTo(x, 3); ctx.lineTo(x * 0.8, 38); ctx.stroke(); });
+  ctx.restore();
+}
+function drawItem(it) {
+  ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.rot);
+  if (it.type === "bomb") {
+    ctx.fillStyle = "#171717"; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.arc(-7, -7, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#d97706"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(5, -16); ctx.quadraticCurveTo(16, -27, 23, -20); ctx.stroke();
+    ctx.fillStyle = "#fbbf24"; ctx.beginPath(); ctx.arc(24, -20, 4.5, 0, Math.PI * 2); ctx.fill();
+  } else if (it.type === "gem") {
+    ctx.fillStyle = "#22d3ee";
+    ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(17, -5); ctx.lineTo(0, 22); ctx.lineTo(-17, -5); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 2; ctx.stroke();
+  } else {
+    ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#b45309"; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 11.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#92400e"; ctx.font = "bold 13px system-ui,sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("Rp", 0, 1);
+  }
+  ctx.restore();
+}
+function render() {
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  drawBackground();
+  items.forEach(drawItem);
+  particles.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life * 2);
+    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  drawBasket();
+  floaters.forEach(f => {
+    ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
+    ctx.fillStyle = f.color; ctx.font = "bold 20px system-ui,sans-serif";
+    ctx.textAlign = "center"; ctx.fillText(f.text, f.x, f.y);
+  });
+  ctx.globalAlpha = 1;
+  if (!playing) {
+    ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.textAlign = "center";
+    ctx.font = "bold 34px system-ui,sans-serif";
+    ctx.fillText(mode === "contest" ? "MODE LOMBA" : "TANGKAP KOIN!", W / 2, 190);
+    ctx.font = "17px system-ui,sans-serif";
+    ctx.fillText(mode === "contest" ? "60 detik, pola sama untuk semua" : "30 detik, satu jari, hindari bom", W / 2, 224);
+    if (score > 0) {
+      ctx.font = "bold 24px system-ui,sans-serif"; ctx.fillStyle = "#facc15";
+      ctx.fillText("Skor akhir: " + score, W / 2, 268);
+    }
+  }
+  if (paused && playing) {
+    ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 32px system-ui,sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("JEDA", W / 2, H / 2);
+  }
+  ctx.restore();
+}
+function spawnFree() {
+  const r = Math.random();
+  items.push({
+    x: 30 + Math.random() * (W - 60), y: -26,
+    vy: 180 + Math.random() * 95 + elapsed * 3.4,
+    type: r < 0.14 ? "bomb" : (r < 0.24 ? "gem" : "coin"),
+    rot: Math.random() * 0.6 - 0.3, vr: (Math.random() - 0.5) * 2
+  });
+}
+function endGame(reason) {
+  playing = false; paused = false; saveBest(); hud(); render();
+  els.msg.textContent = reason + " Skor akhir kamu " + score + ".";
+  els.start.textContent = "Main lagi";
+  els.pause.disabled = true; els.pause.textContent = "Jeda";
+  els.share.disabled = false;
+  beep(523, 0.18, "sine", 0.07); setTimeout(() => beep(659, 0.18, "sine", 0.07), 140);
+  setTimeout(() => beep(784, 0.28, "sine", 0.07), 280);
+}
+function loop(ts) {
+  if (!playing || paused) return;
+  if (!lastTs) lastTs = ts;
+  const dt = Math.min(0.033, (ts - lastTs) / 1000); lastTs = ts;
+  elapsed += dt; timeLeft -= dt;
+  if (shake > 0) shake = Math.max(0, shake - dt * 26);
+
+  const keySpeed = 460;
+  if (keys.ArrowLeft || keys.a) basketX -= keySpeed * dt;
+  if (keys.ArrowRight || keys.d) basketX += keySpeed * dt;
+  basketX = Math.max(BASKET_W / 2, Math.min(W - BASKET_W / 2, basketX));
+
+  if (mode === "contest") {
+    while (scheduleIdx < schedule.length && schedule[scheduleIdx].at <= elapsed) {
+      const s = schedule[scheduleIdx++];
+      items.push({ x: s.x, y: -26, vy: s.speed, type: s.type, rot: 0, vr: 0.6 });
+    }
+  } else {
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) { spawnFree(); spawnTimer = Math.max(0.36, 0.68 - elapsed * 0.008); }
+  }
+
+  items = items.filter(it => {
+    it.y += it.vy * dt; it.rot += it.vr * dt;
+    const caught = it.y > BASKET_Y - 20 && it.y < BASKET_Y + 20 && Math.abs(it.x - basketX) < BASKET_W / 2 + 8;
+    if (caught) {
+      if (it.type === "bomb") {
+        lives--; streak = 0; shake = 10; burst(it.x, BASKET_Y, "#ef4444");
+        floaters.push({ x: it.x, y: BASKET_Y - 34, text: "BOM!", life: 0.9, color: "#fca5a5" });
+        els.msg.textContent = "Kena bom! Nyawa berkurang.";
+        beep(110, 0.3, "sawtooth", 0.09);
+      } else {
+        streak++;
+        const base = it.type === "gem" ? 50 : 10;
+        const bonus = streak % 5 === 0 ? 20 : 0;
+        score += base + bonus;
+        burst(it.x, BASKET_Y, it.type === "gem" ? "#22d3ee" : "#facc15");
+        floaters.push({ x: it.x, y: BASKET_Y - 34, text: "+" + (base + bonus), life: 0.9, color: "#fde68a" });
+        els.msg.textContent = bonus ? "Combo 5x! Bonus +20." : (it.type === "gem" ? "Permata! +50 poin." : "Koin tertangkap! +10 poin.");
+        beep(it.type === "gem" ? 1175 : 880, 0.12, "sine", 0.07);
+      }
+      hud(); return false;
+    }
+    if (it.y > H + 30) { if (it.type === "coin") streak = 0; return false; }
+    return true;
+  });
+  particles = particles.filter(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.life -= dt; return p.life > 0; });
+  floaters = floaters.filter(f => { f.y -= 42 * dt; f.life -= dt; return f.life > 0; });
+
+  hud(); render();
+  if (lives <= 0) { endGame("Nyawa habis."); return; }
+  if (timeLeft <= 0) { timeLeft = 0; hud(); endGame("Waktu habis."); return; }
+  requestAnimationFrame(loop);
+}
+function startGame() {
+  items = []; particles = []; floaters = [];
+  score = 0; lives = 3; elapsed = 0; streak = 0; shake = 0;
+  timeLeft = duration(); spawnTimer = 0; lastTs = 0;
+  schedule = mode === "contest" ? buildContestSchedule(CONFIG.contestSeed, duration()) : [];
+  scheduleIdx = 0;
+  playing = true; paused = false;
+  els.start.textContent = "Ulang dari awal";
+  els.pause.disabled = false; els.pause.textContent = "Jeda";
+  els.share.disabled = true;
+  els.msg.textContent = mode === "contest"
+    ? "Mode lomba " + CONFIG.contestCode + ": pola sama untuk semua peserta."
+    : "Tangkap koin emas dan permata. Bom mengurangi nyawa.";
+  hud(); render(); requestAnimationFrame(loop);
+}
+function setMode(next) {
+  if (playing) return;
+  mode = next; score = 0; lives = 3; timeLeft = duration(); items = [];
+  els.modeFree.classList.toggle("active", mode === "free");
+  els.modeContest.classList.toggle("active", mode === "contest");
+  els.start.textContent = "Mulai main"; els.share.disabled = true;
+  els.msg.textContent = mode === "contest"
+    ? "Mode lomba 60 detik, kode " + CONFIG.contestCode + ". Saat ini latihan, hadiah belum dibuka."
+    : "Mode bebas 30 detik. Tekan Mulai.";
+  hud(); render();
+}
+function moveTo(clientX) {
+  const rect = canvas.getBoundingClientRect();
+  basketX = (clientX - rect.left) / rect.width * W;
+  basketX = Math.max(BASKET_W / 2, Math.min(W - BASKET_W / 2, basketX));
+  if (!playing || paused) render();
+}
+canvas.addEventListener("pointermove", e => moveTo(e.clientX));
+canvas.addEventListener("pointerdown", e => moveTo(e.clientX));
+window.addEventListener("keydown", e => { keys[e.key] = true; if (e.key.startsWith("Arrow")) e.preventDefault(); });
+window.addEventListener("keyup", e => { keys[e.key] = false; });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && playing && !paused) togglePause();
+});
+function togglePause() {
+  if (!playing) return;
+  paused = !paused; lastTs = 0;
+  els.pause.textContent = paused ? "Lanjut" : "Jeda";
+  render();
+  if (!paused) requestAnimationFrame(loop);
+}
+els.start.addEventListener("click", startGame);
+els.pause.addEventListener("click", togglePause);
+els.modeFree.addEventListener("click", () => setMode("free"));
+els.modeContest.addEventListener("click", () => setMode("contest"));
+els.sound.addEventListener("click", () => {
+  soundOn = !soundOn;
+  els.sound.textContent = soundOn ? "Suara: nyala" : "Suara: mati";
+});
+els.share.addEventListener("click", async () => {
+  const text = "Skor saya " + score + " di Tangkap Koin (" + (mode === "contest" ? "mode lomba " + CONFIG.contestCode : "mode bebas") + ")! Berani lawan?";
+  try {
+    if (navigator.share) await navigator.share({ title: "Tangkap Koin!", text, url: location.href });
+    else { await navigator.clipboard.writeText(text + " " + location.href); els.msg.textContent = "Teks skor disalin. Tempel di postingan kamu."; }
+  } catch (e) {}
+});
+hud(); render();
+</script>
+</body>
+</html>
