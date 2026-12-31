@@ -29,6 +29,8 @@
   .mode.active{background:var(--panel2);border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
   .hud{display:flex;justify-content:space-between;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px;font-size:15px}
   .hud b{color:var(--gold);font-variant-numeric:tabular-nums}
+  .stage{position:relative}
+  .bigstart{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;appearance:none;border:0;border-radius:18px;padding:18px 34px;font:inherit;font-weight:900;font-size:24px;letter-spacing:.5px;background:linear-gradient(180deg,var(--gold),var(--gold2));color:#3a2400;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.45)}
   canvas{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line);touch-action:none;cursor:pointer;background:#123}
   .msg{min-height:24px;text-align:center;color:var(--muted);margin:10px 0 6px;font-size:15px}
   .row{display:flex;gap:8px}
@@ -68,7 +70,10 @@
     <span>Terbaik <b id="best">0</b></span>
   </div>
 
-  <canvas id="game" width="420" height="560" aria-label="Area game Tangkap Koin"></canvas>
+  <div class="stage">
+    <canvas id="game" width="420" height="560" aria-label="Area game Tangkap Koin"></canvas>
+    <button class="bigstart" id="big-start" type="button">▶ MULAI MAIN</button>
+  </div>
   <div class="msg" id="msg">Tekan Mulai, lalu geser jari atau mouse. Di keyboard pakai tombol panah.</div>
 
   <div class="row">
@@ -144,6 +149,7 @@ const els = {
   score: document.getElementById("score"), lives: document.getElementById("lives"),
   time: document.getElementById("time"), best: document.getElementById("best"),
   msg: document.getElementById("msg"), start: document.getElementById("start"),
+  bigStart: document.getElementById("big-start"),
   pause: document.getElementById("pause"), sound: document.getElementById("sound"),
   share: document.getElementById("share"),
   modeFree: document.getElementById("mode-free"), modeContest: document.getElementById("mode-contest")
@@ -322,6 +328,7 @@ function endGame(reason) {
   playing = false; paused = false; saveBest(); hud(); render();
   els.msg.textContent = reason + " Skor akhir kamu " + score + ".";
   els.start.textContent = "Main lagi";
+  els.bigStart.textContent = "▶ MAIN LAGI"; els.bigStart.hidden = false;
   els.pause.disabled = true; els.pause.textContent = "Jeda";
   els.share.disabled = false;
   beep(523, 0.18, "sine", 0.07); setTimeout(() => beep(659, 0.18, "sine", 0.07), 140);
@@ -389,6 +396,7 @@ function startGame() {
   scheduleIdx = 0;
   playing = true; paused = false;
   els.start.textContent = "Ulang dari awal";
+  els.bigStart.hidden = true;
   els.pause.disabled = false; els.pause.textContent = "Jeda";
   els.share.disabled = true;
   els.msg.textContent = mode === "contest"
@@ -402,6 +410,7 @@ function setMode(next) {
   els.modeFree.classList.toggle("active", mode === "free");
   els.modeContest.classList.toggle("active", mode === "contest");
   els.start.textContent = "Mulai main"; els.share.disabled = true;
+  els.bigStart.textContent = "▶ MULAI MAIN"; els.bigStart.hidden = false;
   els.msg.textContent = mode === "contest"
     ? "Mode lomba 60 detik, kode " + CONFIG.contestCode + ". Saat ini latihan, hadiah belum dibuka."
     : "Mode bebas 30 detik. Tekan Mulai.";
@@ -428,6 +437,7 @@ function togglePause() {
   if (!paused) requestAnimationFrame(loop);
 }
 els.start.addEventListener("click", startGame);
+els.bigStart.addEventListener("click", startGame);
 els.pause.addEventListener("click", togglePause);
 els.modeFree.addEventListener("click", () => setMode("free"));
 els.modeContest.addEventListener("click", () => setMode("contest"));
