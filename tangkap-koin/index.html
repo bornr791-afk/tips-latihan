@@ -125,6 +125,13 @@
     <p>Lomba berhadiah dibuka setelah dana hadiah cukup terkumpul. Nominal hadiah, periode lomba, dan cara kirim bukti akan diumumkan di halaman ini sebelum lomba dimulai. Selama belum diumumkan, mode lomba adalah latihan dan belum berhadiah.</p>
   </section>
 
+  <section class="card prize">
+    <h2>Penarikan hadiah</h2>
+    <p>Hadiah lomba tidak ditarik sendiri dari game. Pemenang yang lolos pemeriksaan dihubungi penyelenggara, lalu hadiah saldo e-wallet dikirim langsung ke nomor pemenang. Formulir klaim dan cara kirim bukti video diumumkan di halaman ini saat lomba resmi dibuka.</p>
+    <p><button class="ghost" type="button" disabled style="width:100%">Tarik hadiah — belum dibuka</button></p>
+    <p>Penyelenggara tidak pernah meminta PIN, OTP, atau kata sandi. Hati-hati penipuan yang mengatasnamakan lomba ini.</p>
+  </section>
+
   <section class="card">
     <h2>Cara main</h2>
     <ul>
@@ -142,6 +149,7 @@
       <li>Mode lomba memakai pola koin dan bom yang sama untuk semua peserta pada periode yang sama. Kode lomba tampil di layar game.</li>
       <li>Bukti skor berupa video rekaman layar penuh dari sebelum mulai sampai layar selesai, tanpa potongan. Screenshot saja tidak diterima.</li>
       <li>Satu orang satu entri per periode. Skor yang mustahil, video hasil editan, atau memakai alat bantu otomatis akan didiskualifikasi.</li>
+      <li>Selama 60 detik lomba, koin jatuh makin cepat dan makin rapat tiap 15 detik (Level 1 sampai 4), pola dan kecepatannya sama untuk semua peserta.</li>
       <li>Pemenang adalah skor tertinggi yang lolos pemeriksaan. Hadiah saldo e-wallet dikirim ke pemenang secara pribadi; penyelenggara tidak pernah meminta PIN, OTP, atau kata sandi.</li>
       <li>Peserta harus berdomisili di Indonesia dan berusia minimal 17 tahun untuk menerima hadiah e-wallet.</li>
     </ul>
@@ -208,9 +216,9 @@ function buildContestSchedule(seed, duration) {
       at: t,
       x: 30 + rnd() * (W - 60),
       type: r < 0.14 ? "bomb" : (r < 0.24 ? "gem" : "coin"),
-      speed: 185 + rnd() * 80 + t * 1.6
+      speed: 185 + rnd() * 80 + t * 3.4
     });
-    t += Math.max(0.42, 0.72 - t * 0.004);
+    t += Math.max(0.34, 0.72 - t * 0.007);
   }
   return schedule;
 }
@@ -375,6 +383,7 @@ function loop(ts) {
   basketX = Math.max(BASKET_W / 2, Math.min(W - BASKET_W / 2, basketX));
 
   if (mode === "contest") {
+    level = Math.min(4, 1 + Math.floor(elapsed / (TEST_FAST ? 3 : 15)));
     while (scheduleIdx < schedule.length && schedule[scheduleIdx].at <= elapsed) {
       const s = schedule[scheduleIdx++];
       items.push({ x: s.x, y: -26, vy: s.speed, type: s.type, rot: 0, vr: 0.6 });
