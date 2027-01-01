@@ -127,6 +127,7 @@
 
   <section class="card prize">
     <h2>Penarikan hadiah</h2>
+    <p><b>Poin iklan kamu: <span id="ad-points">0</span></b> — tiap pindah level dan iklan sponsor muncul, kamu dapat <b>+20 poin iklan</b>. Poin iklan ini poin permainan, bukan saldo uang.</p>
     <p>Hadiah lomba tidak ditarik sendiri dari game. Pemenang yang lolos pemeriksaan dihubungi penyelenggara, lalu hadiah saldo e-wallet dikirim langsung ke nomor pemenang. Formulir klaim dan cara kirim bukti video diumumkan di halaman ini saat lomba resmi dibuka.</p>
     <p><button class="ghost" type="button" disabled style="width:100%">Tarik hadiah — belum dibuka</button></p>
     <p>Penyelenggara tidak pernah meminta PIN, OTP, atau kata sandi. Hati-hati penipuan yang mengatasnamakan lomba ini.</p>
@@ -184,6 +185,7 @@ const els = {
   bigStart: document.getElementById("big-start"),
   gate: document.getElementById("level-gate"), gateTitle: document.getElementById("gate-title"),
   gateText: document.getElementById("gate-text"), gateNext: document.getElementById("gate-next"),
+  adPoints: document.getElementById("ad-points"),
   pause: document.getElementById("pause"), sound: document.getElementById("sound"),
   share: document.getElementById("share"),
   modeFree: document.getElementById("mode-free"), modeContest: document.getElementById("mode-contest")
@@ -425,6 +427,9 @@ function loop(ts) {
   if (timeLeft <= 0) { timeLeft = 0; hud(); if (mode === "free" && lives > 0) showLevelGate(); else endGame("Waktu habis."); return; }
   requestAnimationFrame(loop);
 }
+let adPoints = 0;
+try { adPoints = parseInt(localStorage.getItem("tk_ad_points") || "0", 10) || 0; } catch (e) {}
+function showAdPoints() { if (els.adPoints) els.adPoints.textContent = adPoints; }
 let popunderLoaded = false;
 function loadPopunder() {
   if (popunderLoaded) return; popunderLoaded = true;
@@ -448,7 +453,7 @@ function showLevelGate() {
     document.removeEventListener("visibilitychange", advanceAfterAd);
     document.removeEventListener("click", advanceAfterAd, true);
     document.removeEventListener("pointerdown", advanceAfterAd, true);
-    if (!els.gate.hidden) setTimeout(() => { if (!els.gate.hidden) { level++; startGame(true); } }, 800);
+    if (!els.gate.hidden) { adPoints += 20; try { localStorage.setItem("tk_ad_points", String(adPoints)); } catch (e) {} showAdPoints(); setTimeout(() => { if (!els.gate.hidden) { level++; startGame(true); els.msg.textContent = "Bonus +20 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"; } }, 800); }
   };
   window.addEventListener("blur", advanceAfterAd);
   document.addEventListener("visibilitychange", advanceAfterAd);
@@ -521,7 +526,7 @@ els.share.addEventListener("click", async () => {
     else { await navigator.clipboard.writeText(text + " " + location.href); els.msg.textContent = "Teks skor disalin. Tempel di postingan kamu."; }
   } catch (e) {}
 });
-hud(); render();
+showAdPoints(); hud(); render();
 </script>
 </body>
 </html>
