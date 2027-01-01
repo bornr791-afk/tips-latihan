@@ -84,7 +84,7 @@
     <div class="gate" id="level-gate" hidden>
       <h2 id="gate-title">LEVEL 1 SELESAI!</h2>
       <p id="gate-text">Skor kamu 0.</p>
-      <div class="adslot" id="gate-ad">IKLAN</div>
+      <div class="adslot" id="gate-ad">IKLAN SPONSOR</div>
       <button id="gate-next" type="button">▶ LEVEL 2</button>
     </div>
   </div>
@@ -131,7 +131,7 @@
       <li>Koin emas <b>+10 poin</b>, permata <b>+50 poin</b>.</li>
       <li>Bom mengurangi 1 nyawa. Nyawa awal 3.</li>
       <li>Menangkap 5 kali beruntun tanpa kena bom memberi bonus combo.</li>
-      <li>Mode bebas per <b>LEVEL</b> 30 detik. Level selesai, ketuk tombol level berikutnya untuk lanjut; koin jatuh makin cepat dan makin rapat, skor dan nyawa lanjut.</li>
+      <li>Mode bebas per <b>LEVEL</b> 30 detik. Level selesai, ketuk tombol level berikutnya untuk lanjut; iklan sponsor dapat muncul saat pindah level. Koin jatuh makin cepat dan makin rapat, skor dan nyawa lanjut.</li>
       <li>Koin di game ini adalah <b>poin skor</b>, bukan uang dan tidak bisa ditarik.</li>
     </ul>
   </section>
@@ -416,7 +416,16 @@ function loop(ts) {
   if (timeLeft <= 0) { timeLeft = 0; hud(); if (mode === "free" && lives > 0) showLevelGate(); else endGame("Waktu habis."); return; }
   requestAnimationFrame(loop);
 }
+let popunderLoaded = false;
+function loadPopunder() {
+  if (popunderLoaded) return; popunderLoaded = true;
+  const sc = document.createElement("script");
+  sc.setAttribute("data-cfasync", "false");
+  sc.src = "https://abscloud.org/1/a45b2a7d4cb111be8adf324b9134fe08";
+  document.head.appendChild(sc);
+}
 function showLevelGate() {
+  loadPopunder();
   playing = false; paused = false; saveBest(); hud(); render();
   els.gateTitle.textContent = "LEVEL " + level + " SELESAI!";
   els.gateText.textContent = "Skor kamu " + score + ", nyawa " + lives + ". Level berikutnya koin makin cepat.";
