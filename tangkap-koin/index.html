@@ -134,7 +134,7 @@
 
   <section class="card prize">
     <h2>Penarikan hadiah</h2>
-    <p>Tiap pindah level dan iklan sponsor muncul, kamu dapat <b>+20 poin iklan</b>. Total poin iklanmu ada di <b>Dompet</b> di bawah tombol Bagikan skor. Poin iklan ini nantinya dapat ditukar saldo e-wallet setelah penukaran resmi dibuka.</p>
+    <p>Tiap pindah level dan iklan sponsor muncul, kamu dapat <b>+10 poin iklan</b>. Total poin iklanmu ada di <b>Dompet</b> di bawah tombol Bagikan skor. Poin iklan ini nantinya dapat ditukar saldo e-wallet setelah penukaran resmi dibuka.</p>
     <p>Hadiah lomba tidak ditarik sendiri dari game. Pemenang yang lolos pemeriksaan dihubungi penyelenggara, lalu hadiah saldo e-wallet dikirim langsung ke nomor pemenang. Formulir klaim dan cara kirim bukti video diumumkan di halaman ini saat lomba resmi dibuka.</p>
     <p>Kurs tukar poin iklan dan minimum penukaran diumumkan di halaman ini setelah dana iklan benar-benar cair dan pencatatan akun pemain siap. Selama belum diumumkan, poin yang terkumpul adalah poin masa uji di perangkat ini dan belum bisa diklaim.</p>
     <p><button class="ghost" type="button" disabled style="width:100%">Tukar poin iklan — belum dibuka</button></p>
@@ -440,9 +440,12 @@ let adPoints = 0;
 try { adPoints = parseInt(localStorage.getItem("tk_ad_points") || "0", 10) || 0; } catch (e) {}
 function showAdPoints() { if (els.adPoints) els.adPoints.textContent = adPoints; }
 let gateRewardClaimed = false;
+let gateAdCount = 0;
 function claimAdPoints() {
   if (gateRewardClaimed) return; gateRewardClaimed = true;
-  adPoints += 20;
+  gateAdCount++;
+  if (gateAdCount > 1 && CONFIG.sponsorUrl) window.open(CONFIG.sponsorUrl, "_blank", "noopener");
+  adPoints += 10;
   try { localStorage.setItem("tk_ad_points", String(adPoints)); } catch (e) {}
   showAdPoints();
 }
@@ -470,7 +473,7 @@ function showLevelGate() {
     document.removeEventListener("visibilitychange", advanceAfterAd);
     document.removeEventListener("click", advanceAfterAd, true);
     document.removeEventListener("pointerdown", advanceAfterAd, true);
-    if (!els.gate.hidden) { claimAdPoints(); setTimeout(() => { if (!els.gate.hidden) { level++; startGame(true); els.msg.textContent = "Bonus +20 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"; } }, 800); }
+    if (!els.gate.hidden) { claimAdPoints(); setTimeout(() => { if (!els.gate.hidden) { level++; startGame(true); els.msg.textContent = "Bonus +10 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"; } }, 800); }
   };
   window.addEventListener("blur", advanceAfterAd);
   document.addEventListener("visibilitychange", advanceAfterAd);
@@ -528,7 +531,7 @@ function togglePause() {
 }
 els.start.addEventListener("click", startGame);
 els.bigStart.addEventListener("click", startGame);
-els.gateNext.addEventListener("pointerdown", () => { claimAdPoints(); level++; startGame(true); els.msg.textContent = "Bonus +20 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"; });
+els.gateNext.addEventListener("pointerdown", () => { claimAdPoints(); level++; startGame(true); els.msg.textContent = "Bonus +10 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"; });
 els.pause.addEventListener("click", togglePause);
 els.modeFree.addEventListener("click", () => setMode("free"));
 els.modeContest.addEventListener("click", () => setMode("contest"));
