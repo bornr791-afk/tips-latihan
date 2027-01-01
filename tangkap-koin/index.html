@@ -439,6 +439,13 @@ function loop(ts) {
 let adPoints = 0;
 try { adPoints = parseInt(localStorage.getItem("tk_ad_points") || "0", 10) || 0; } catch (e) {}
 function showAdPoints() { if (els.adPoints) els.adPoints.textContent = adPoints; }
+let gateRewardClaimed = false;
+function claimAdPoints() {
+  if (gateRewardClaimed) return; gateRewardClaimed = true;
+  adPoints += 20;
+  try { localStorage.setItem("tk_ad_points", String(adPoints)); } catch (e) {}
+  showAdPoints();
+}
 let popunderLoaded = false;
 function loadPopunder() {
   if (popunderLoaded) return; popunderLoaded = true;
@@ -448,6 +455,7 @@ function loadPopunder() {
   document.head.appendChild(sc);
 }
 function showLevelGate() {
+  gateRewardClaimed = false;
   loadPopunder();
   playing = false; paused = false; saveBest(); hud(); render();
   els.gateTitle.textContent = "LEVEL " + level + " SELESAI!";
@@ -462,7 +470,7 @@ function showLevelGate() {
     document.removeEventListener("visibilitychange", advanceAfterAd);
     document.removeEventListener("click", advanceAfterAd, true);
     document.removeEventListener("pointerdown", advanceAfterAd, true);
-    if (!els.gate.hidden) { adPoints += 20; try { localStorage.setItem("tk_ad_points", String(adPoints)); } catch (e) {} showAdPoints(); setTimeout(() => { if (!els.gate.hidden) { level++; startGame(true); els.msg.textContent = "Bonus +20 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"; } }, 800); }
+    if (!els.gate.hidden) { claimAdPoints(); setTimeout(() => { if (!els.gate.hidden) { level++; startGame(true); els.msg.textContent = "Bonus +20 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"; } }, 800); }
   };
   window.addEventListener("blur", advanceAfterAd);
   document.addEventListener("visibilitychange", advanceAfterAd);
@@ -520,7 +528,7 @@ function togglePause() {
 }
 els.start.addEventListener("click", startGame);
 els.bigStart.addEventListener("click", startGame);
-els.gateNext.addEventListener("pointerdown", () => { level++; startGame(true); });
+els.gateNext.addEventListener("pointerdown", () => { claimAdPoints(); level++; startGame(true); els.msg.textContent = "Bonus +20 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"; });
 els.pause.addEventListener("click", togglePause);
 els.modeFree.addEventListener("click", () => setMode("free"));
 els.modeContest.addEventListener("click", () => setMode("contest"));
