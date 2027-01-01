@@ -437,10 +437,14 @@ function showLevelGate() {
   const advanceAfterAd = () => {
     window.removeEventListener("blur", advanceAfterAd);
     document.removeEventListener("visibilitychange", advanceAfterAd);
+    document.removeEventListener("click", advanceAfterAd, true);
+    document.removeEventListener("pointerdown", advanceAfterAd, true);
     if (!els.gate.hidden) setTimeout(() => { if (!els.gate.hidden) { level++; startGame(true); } }, 800);
   };
   window.addEventListener("blur", advanceAfterAd);
   document.addEventListener("visibilitychange", advanceAfterAd);
+  document.addEventListener("click", advanceAfterAd, true);
+  document.addEventListener("pointerdown", advanceAfterAd, true);
 }
 function startGame(nextLevel) {
   items = []; particles = []; floaters = [];
