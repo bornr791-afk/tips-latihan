@@ -27,7 +27,7 @@
   .mode strong{display:block;font-size:16px}
   .mode span{font-size:12px;color:var(--muted)}
   .mode.active{background:var(--panel2);border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
-  .hud{display:flex;justify-content:space-between;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px;font-size:15px}
+  .hud{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px;font-size:15px}
   .hud b{color:var(--gold);font-variant-numeric:tabular-nums}
   .stage{position:relative}
   .bigstart{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;appearance:none;border:0;border-radius:18px;padding:18px 34px;font:inherit;font-weight:900;font-size:24px;letter-spacing:.5px;background:linear-gradient(180deg,var(--gold),var(--gold2));color:#3a2400;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.45)}
@@ -51,6 +51,7 @@
   summary{cursor:pointer;font-weight:700}
   details p,details li{color:var(--muted);line-height:1.55;font-size:14px}
   footer{text-align:center;color:var(--muted);font-size:13px;margin-top:20px;line-height:1.6}
+  @media (max-width:420px){.hud{font-size:13px;padding:9px 10px} h1{font-size:29px}}
 </style>
 </head>
 <body>
@@ -65,6 +66,7 @@
 
   <div class="hud">
     <span>Skor <b id="score">0</b></span>
+    <span>Level <b id="level">1</b></span>
     <span>Nyawa <b id="lives">3</b></span>
     <span>Waktu <b id="time">30</b></span>
     <span>Terbaik <b id="best">0</b></span>
@@ -88,9 +90,18 @@
   <!-- ADSTERRA BANNER: tempel kode unit banner (mis. 320x50) di dalam kotak ini saat publish.
        Jangan pasang popunder di area game. -->
   <div class="adbox" id="adbox">
-    <div class="label">SPONSOR</div>
-    <div id="ad-slot">
-      <p>Tombol di bawah ini membuka halaman sponsor.</p>
+    <div class="label">IKLAN</div>
+    <div id="ad-slot" style="display:flex;justify-content:center;min-height:250px">
+<script>
+  atOptions = {
+    'key' : 'b758ec97610d80fcea750b5bc4ddc043',
+    'format' : 'iframe',
+    'height' : 250,
+    'width' : 300,
+    'params' : {}
+  };
+</script>
+<script data-cfasync="false" src="https://bauval.org/22/b758ec97610d80fcea750b5bc4ddc043"></script>
     </div>
     <p id="sponsor-wrap" hidden><a id="sponsor-link" href="#" target="_blank" rel="noopener sponsored">Lihat sponsor</a></p>
     <p>Main lagi selalu gratis, tidak wajib klik iklan.</p>
@@ -108,6 +119,7 @@
       <li>Koin emas <b>+10 poin</b>, permata <b>+50 poin</b>.</li>
       <li>Bom mengurangi 1 nyawa. Nyawa awal 3.</li>
       <li>Menangkap 5 kali beruntun tanpa kena bom memberi bonus combo.</li>
+      <li>Tiap 10 detik naik <b>LEVEL</b>: koin jatuh makin cepat dan makin rapat. Di mode bebas, naik level memberi bonus <b>+2 detik</b>.</li>
       <li>Koin di game ini adalah <b>poin skor</b>, bukan uang dan tidak bisa ditarik.</li>
     </ul>
   </section>
@@ -125,7 +137,7 @@
 
   <footer>
     Game gratis di browser, tanpa install.<br>
-    Koin = poin skor. Hadiah hanya untuk pemenang lomba yang diumumkan resmi di halaman ini.
+    Koin = poin skor. Hadiah hanya untuk pemenang lomba yang diumumkan resmi di halaman ini.<br>Iklan ditampilkan jaringan iklan pihak ketiga (Adsterra) yang dapat memakai cookie.
   </footer>
 </div>
 
@@ -146,7 +158,7 @@ const W = 420, H = 560, BASKET_W = 88, BASKET_Y = 500;
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 const els = {
-  score: document.getElementById("score"), lives: document.getElementById("lives"),
+  score: document.getElementById("score"), lives: document.getElementById("lives"), level: document.getElementById("level"),
   time: document.getElementById("time"), best: document.getElementById("best"),
   msg: document.getElementById("msg"), start: document.getElementById("start"),
   bigStart: document.getElementById("big-start"),
@@ -192,7 +204,7 @@ function buildContestSchedule(seed, duration) {
 let mode = "free";
 let playing = false, paused = false;
 let basketX = W / 2, items = [], particles = [], floaters = [];
-let score = 0, lives = 3, timeLeft = 30, elapsed = 0, streak = 0;
+let score = 0, lives = 3, timeLeft = 30, elapsed = 0, streak = 0, level = 1;
 let lastTs = 0, spawnTimer = 0, schedule = [], scheduleIdx = 0, shake = 0;
 let keys = {};
 let soundOn = true, audioCtx = null;
@@ -205,8 +217,10 @@ function loadBest() {
 function saveBest() {
   try { if (score > loadBest()) localStorage.setItem(bestKey(), String(score)); } catch (e) {}
 }
+function levelFor(t) { return 1 + Math.floor(t / 10); }
 function hud() {
   els.score.textContent = score;
+  els.level.textContent = level;
   els.lives.textContent = lives;
   els.time.textContent = Math.ceil(Math.max(0, timeLeft));
   els.best.textContent = Math.max(loadBest(), score);
@@ -305,7 +319,7 @@ function render() {
     ctx.fillText(mode === "contest" ? "60 detik, pola sama untuk semua" : "30 detik, satu jari, hindari bom", W / 2, 224);
     if (score > 0) {
       ctx.font = "bold 24px system-ui,sans-serif"; ctx.fillStyle = "#facc15";
-      ctx.fillText("Skor akhir: " + score, W / 2, 268);
+      ctx.fillText("Skor akhir: " + score + " · Level " + level, W / 2, 268);
     }
   }
   if (paused && playing) {
@@ -319,14 +333,14 @@ function spawnFree() {
   const r = Math.random();
   items.push({
     x: 30 + Math.random() * (W - 60), y: -26,
-    vy: 180 + Math.random() * 95 + elapsed * 3.4,
+    vy: (180 + Math.random() * 95 + elapsed * 3.4) * (1 + (level - 1) * 0.18),
     type: r < 0.14 ? "bomb" : (r < 0.24 ? "gem" : "coin"),
     rot: Math.random() * 0.6 - 0.3, vr: (Math.random() - 0.5) * 2
   });
 }
 function endGame(reason) {
   playing = false; paused = false; saveBest(); hud(); render();
-  els.msg.textContent = reason + " Skor akhir kamu " + score + ".";
+  els.msg.textContent = reason + " Skor akhir kamu " + score + ", sampai Level " + level + ".";
   els.start.textContent = "Main lagi";
   els.bigStart.textContent = "▶ MAIN LAGI"; els.bigStart.hidden = false;
   els.pause.disabled = true; els.pause.textContent = "Jeda";
@@ -339,6 +353,16 @@ function loop(ts) {
   if (!lastTs) lastTs = ts;
   const dt = Math.min(0.033, (ts - lastTs) / 1000); lastTs = ts;
   elapsed += dt; timeLeft -= dt;
+  const newLevel = levelFor(elapsed);
+  if (newLevel > level) {
+    level = newLevel;
+    if (mode === "free") timeLeft += 2;
+    floaters.push({ x: W / 2, y: 250, text: "LEVEL " + level + "!", life: 1.4, color: "#facc15" });
+    els.msg.textContent = mode === "free"
+      ? "Naik LEVEL " + level + "! Bonus +2 detik, koin makin cepat."
+      : "Naik LEVEL " + level + "! Koin makin cepat.";
+    beep(659, 0.14, "sine", 0.08); setTimeout(() => beep(988, 0.2, "sine", 0.08), 120);
+  }
   if (shake > 0) shake = Math.max(0, shake - dt * 26);
 
   const keySpeed = 460;
@@ -353,7 +377,7 @@ function loop(ts) {
     }
   } else {
     spawnTimer -= dt;
-    if (spawnTimer <= 0) { spawnFree(); spawnTimer = Math.max(0.36, 0.68 - elapsed * 0.008); }
+    if (spawnTimer <= 0) { spawnFree(); spawnTimer = Math.max(0.30, 0.68 - elapsed * 0.008 - (level - 1) * 0.07); }
   }
 
   items = items.filter(it => {
@@ -390,7 +414,7 @@ function loop(ts) {
 }
 function startGame() {
   items = []; particles = []; floaters = [];
-  score = 0; lives = 3; elapsed = 0; streak = 0; shake = 0;
+  score = 0; lives = 3; elapsed = 0; streak = 0; shake = 0; level = 1;
   timeLeft = duration(); spawnTimer = 0; lastTs = 0;
   schedule = mode === "contest" ? buildContestSchedule(CONFIG.contestSeed, duration()) : [];
   scheduleIdx = 0;
@@ -406,7 +430,7 @@ function startGame() {
 }
 function setMode(next) {
   if (playing) return;
-  mode = next; score = 0; lives = 3; timeLeft = duration(); items = [];
+  mode = next; score = 0; lives = 3; level = 1; elapsed = 0; timeLeft = duration(); items = [];
   els.modeFree.classList.toggle("active", mode === "free");
   els.modeContest.classList.toggle("active", mode === "contest");
   els.start.textContent = "Mulai main"; els.share.disabled = true;
@@ -446,7 +470,7 @@ els.sound.addEventListener("click", () => {
   els.sound.textContent = soundOn ? "Suara: nyala" : "Suara: mati";
 });
 els.share.addEventListener("click", async () => {
-  const text = "Skor saya " + score + " di Tangkap Koin (" + (mode === "contest" ? "mode lomba " + CONFIG.contestCode : "mode bebas") + ")! Berani lawan?";
+  const text = "Skor saya " + score + " (Level " + level + ") di Tangkap Koin (" + (mode === "contest" ? "mode lomba " + CONFIG.contestCode : "mode bebas") + ")! Berani lawan?";
   try {
     if (navigator.share) await navigator.share({ title: "Tangkap Koin!", text, url: location.href });
     else { await navigator.clipboard.writeText(text + " " + location.href); els.msg.textContent = "Teks skor disalin. Tempel di postingan kamu."; }
