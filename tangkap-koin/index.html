@@ -51,6 +51,12 @@
   summary{cursor:pointer;font-weight:700}
   details p,details li{color:var(--muted);line-height:1.55;font-size:14px}
   footer{text-align:center;color:var(--muted);font-size:13px;margin-top:20px;line-height:1.6}
+  .gate{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(8,20,40,.88);border-radius:18px;text-align:center;padding:18px}
+  .gate[hidden]{display:none}
+  .gate h2{margin:0;font-size:34px;color:var(--gold)}
+  .gate p{margin:0;color:var(--muted);font-size:15px}
+  .gate .adslot{width:300px;max-width:100%;min-height:120px;border:1px dashed var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;letter-spacing:2px}
+  .gate button{appearance:none;border:0;border-radius:16px;padding:16px 30px;font:inherit;font-weight:900;font-size:21px;background:linear-gradient(180deg,var(--gold),var(--gold2));color:#3a2400;cursor:pointer}
   @media (max-width:420px){.hud{font-size:13px;padding:9px 10px} h1{font-size:29px}}
 </style>
 </head>
@@ -75,6 +81,12 @@
   <div class="stage">
     <canvas id="game" width="420" height="560" aria-label="Area game Tangkap Koin"></canvas>
     <button class="bigstart" id="big-start" type="button">▶ MULAI MAIN</button>
+    <div class="gate" id="level-gate" hidden>
+      <h2 id="gate-title">LEVEL 1 SELESAI!</h2>
+      <p id="gate-text">Skor kamu 0.</p>
+      <div class="adslot" id="gate-ad">IKLAN</div>
+      <button id="gate-next" type="button">▶ LEVEL 2</button>
+    </div>
   </div>
   <div class="msg" id="msg">Tekan Mulai, lalu geser jari atau mouse. Di keyboard pakai tombol panah.</div>
 
@@ -119,7 +131,7 @@
       <li>Koin emas <b>+10 poin</b>, permata <b>+50 poin</b>.</li>
       <li>Bom mengurangi 1 nyawa. Nyawa awal 3.</li>
       <li>Menangkap 5 kali beruntun tanpa kena bom memberi bonus combo.</li>
-      <li>Tiap 10 detik naik <b>LEVEL</b>: koin jatuh makin cepat dan makin rapat. Di mode bebas, naik level memberi bonus <b>+2 detik</b>.</li>
+      <li>Mode bebas per <b>LEVEL</b> 30 detik. Level selesai, ketuk tombol level berikutnya untuk lanjut; koin jatuh makin cepat dan makin rapat, skor dan nyawa lanjut.</li>
       <li>Koin di game ini adalah <b>poin skor</b>, bukan uang dan tidak bisa ditarik.</li>
     </ul>
   </section>
@@ -162,6 +174,8 @@ const els = {
   time: document.getElementById("time"), best: document.getElementById("best"),
   msg: document.getElementById("msg"), start: document.getElementById("start"),
   bigStart: document.getElementById("big-start"),
+  gate: document.getElementById("level-gate"), gateTitle: document.getElementById("gate-title"),
+  gateText: document.getElementById("gate-text"), gateNext: document.getElementById("gate-next"),
   pause: document.getElementById("pause"), sound: document.getElementById("sound"),
   share: document.getElementById("share"),
   modeFree: document.getElementById("mode-free"), modeContest: document.getElementById("mode-contest")
@@ -209,7 +223,8 @@ let lastTs = 0, spawnTimer = 0, schedule = [], scheduleIdx = 0, shake = 0;
 let keys = {};
 let soundOn = true, audioCtx = null;
 
-function duration() { return mode === "contest" ? 60 : 30; }
+const TEST_FAST = new URLSearchParams(location.search).get("test") === "1";
+function duration() { return mode === "contest" ? 60 : (TEST_FAST ? 3 : 30); }
 function bestKey() { return "tangkap-koin-best-" + mode; }
 function loadBest() {
   try { return Number(localStorage.getItem(bestKey()) || 0); } catch (e) { return 0; }
@@ -217,7 +232,6 @@ function loadBest() {
 function saveBest() {
   try { if (score > loadBest()) localStorage.setItem(bestKey(), String(score)); } catch (e) {}
 }
-function levelFor(t) { return 1 + Math.floor(t / 10); }
 function hud() {
   els.score.textContent = score;
   els.level.textContent = level;
@@ -353,16 +367,6 @@ function loop(ts) {
   if (!lastTs) lastTs = ts;
   const dt = Math.min(0.033, (ts - lastTs) / 1000); lastTs = ts;
   elapsed += dt; timeLeft -= dt;
-  const newLevel = levelFor(elapsed);
-  if (newLevel > level) {
-    level = newLevel;
-    if (mode === "free") timeLeft += 2;
-    floaters.push({ x: W / 2, y: 250, text: "LEVEL " + level + "!", life: 1.4, color: "#facc15" });
-    els.msg.textContent = mode === "free"
-      ? "Naik LEVEL " + level + "! Bonus +2 detik, koin makin cepat."
-      : "Naik LEVEL " + level + "! Koin makin cepat.";
-    beep(659, 0.14, "sine", 0.08); setTimeout(() => beep(988, 0.2, "sine", 0.08), 120);
-  }
   if (shake > 0) shake = Math.max(0, shake - dt * 26);
 
   const keySpeed = 460;
@@ -377,7 +381,7 @@ function loop(ts) {
     }
   } else {
     spawnTimer -= dt;
-    if (spawnTimer <= 0) { spawnFree(); spawnTimer = Math.max(0.30, 0.68 - elapsed * 0.008 - (level - 1) * 0.07); }
+    if (spawnTimer <= 0) { spawnFree(); spawnTimer = Math.max(0.30, 0.68 - elapsed * 0.004 - (level - 1) * 0.07); }
   }
 
   items = items.filter(it => {
@@ -409,23 +413,34 @@ function loop(ts) {
 
   hud(); render();
   if (lives <= 0) { endGame("Nyawa habis."); return; }
-  if (timeLeft <= 0) { timeLeft = 0; hud(); endGame("Waktu habis."); return; }
+  if (timeLeft <= 0) { timeLeft = 0; hud(); if (mode === "free" && lives > 0) showLevelGate(); else endGame("Waktu habis."); return; }
   requestAnimationFrame(loop);
 }
-function startGame() {
+function showLevelGate() {
+  playing = false; paused = false; saveBest(); hud(); render();
+  els.gateTitle.textContent = "LEVEL " + level + " SELESAI!";
+  els.gateText.textContent = "Skor kamu " + score + ", nyawa " + lives + ". Level berikutnya koin makin cepat.";
+  els.gateNext.textContent = "▶ LEVEL " + (level + 1);
+  els.gate.hidden = false; els.bigStart.hidden = true;
+  els.pause.disabled = true; els.share.disabled = false;
+  els.msg.textContent = "Level " + level + " selesai. Ketuk LEVEL " + (level + 1) + " untuk lanjut.";
+  beep(659, 0.14, "sine", 0.08); setTimeout(() => beep(988, 0.2, "sine", 0.08), 120);
+}
+function startGame(nextLevel) {
   items = []; particles = []; floaters = [];
-  score = 0; lives = 3; elapsed = 0; streak = 0; shake = 0; level = 1;
+  if (!nextLevel) { score = 0; lives = 3; level = 1; }
+  elapsed = 0; streak = 0; shake = 0;
   timeLeft = duration(); spawnTimer = 0; lastTs = 0;
   schedule = mode === "contest" ? buildContestSchedule(CONFIG.contestSeed, duration()) : [];
   scheduleIdx = 0;
   playing = true; paused = false;
   els.start.textContent = "Ulang dari awal";
-  els.bigStart.hidden = true;
+  els.bigStart.hidden = true; els.gate.hidden = true;
   els.pause.disabled = false; els.pause.textContent = "Jeda";
   els.share.disabled = true;
   els.msg.textContent = mode === "contest"
     ? "Mode lomba " + CONFIG.contestCode + ": pola sama untuk semua peserta."
-    : "Tangkap koin emas dan permata. Bom mengurangi nyawa.";
+    : "Level " + level + ": tangkap koin emas dan permata. Bom mengurangi nyawa.";
   hud(); render(); requestAnimationFrame(loop);
 }
 function setMode(next) {
@@ -434,7 +449,7 @@ function setMode(next) {
   els.modeFree.classList.toggle("active", mode === "free");
   els.modeContest.classList.toggle("active", mode === "contest");
   els.start.textContent = "Mulai main"; els.share.disabled = true;
-  els.bigStart.textContent = "▶ MULAI MAIN"; els.bigStart.hidden = false;
+  els.bigStart.textContent = "▶ MULAI MAIN"; els.bigStart.hidden = false; els.gate.hidden = true;
   els.msg.textContent = mode === "contest"
     ? "Mode lomba 60 detik, kode " + CONFIG.contestCode + ". Saat ini latihan, hadiah belum dibuka."
     : "Mode bebas 30 detik. Tekan Mulai.";
@@ -462,6 +477,7 @@ function togglePause() {
 }
 els.start.addEventListener("click", startGame);
 els.bigStart.addEventListener("click", startGame);
+els.gateNext.addEventListener("click", () => { level++; startGame(true); });
 els.pause.addEventListener("click", togglePause);
 els.modeFree.addEventListener("click", () => setMode("free"));
 els.modeContest.addEventListener("click", () => setMode("contest"));
