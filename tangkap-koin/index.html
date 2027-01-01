@@ -434,6 +434,13 @@ function showLevelGate() {
   els.pause.disabled = true; els.share.disabled = false;
   els.msg.textContent = "Level " + level + " selesai. Ketuk LEVEL " + (level + 1) + " untuk lanjut.";
   beep(659, 0.14, "sine", 0.08); setTimeout(() => beep(988, 0.2, "sine", 0.08), 120);
+  const advanceAfterAd = () => {
+    window.removeEventListener("blur", advanceAfterAd);
+    document.removeEventListener("visibilitychange", advanceAfterAd);
+    if (!els.gate.hidden) setTimeout(() => { if (!els.gate.hidden) { level++; startGame(true); } }, 800);
+  };
+  window.addEventListener("blur", advanceAfterAd);
+  document.addEventListener("visibilitychange", advanceAfterAd);
 }
 function startGame(nextLevel) {
   items = []; particles = []; floaters = [];
