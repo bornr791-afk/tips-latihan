@@ -444,7 +444,7 @@ let gateAdCount = 0;
 function claimAdPoints() {
   if (gateRewardClaimed) return; gateRewardClaimed = true;
   gateAdCount++;
-  if (gateAdCount > 1 && CONFIG.sponsorUrl) window.open(CONFIG.sponsorUrl, "_blank", "noopener");
+  if (CONFIG.sponsorUrl) window.open(CONFIG.sponsorUrl, "_blank", "noopener");
   adPoints += 10;
   try { localStorage.setItem("tk_ad_points", String(adPoints)); } catch (e) {}
   showAdPoints();
@@ -459,7 +459,6 @@ function loadPopunder() {
 }
 function showLevelGate() {
   gateRewardClaimed = false;
-  loadPopunder();
   playing = false; paused = false; saveBest(); hud(); render();
   els.gateTitle.textContent = "LEVEL " + level + " SELESAI!";
   els.gateText.textContent = "Skor kamu " + score + ", nyawa " + lives + ". Level berikutnya koin makin cepat.";
