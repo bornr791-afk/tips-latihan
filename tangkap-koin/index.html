@@ -486,7 +486,7 @@ function togglePause() {
 }
 els.start.addEventListener("click", startGame);
 els.bigStart.addEventListener("click", startGame);
-els.gateNext.addEventListener("click", () => { level++; startGame(true); });
+els.gateNext.addEventListener("pointerdown", () => { level++; startGame(true); });
 els.pause.addEventListener("click", togglePause);
 els.modeFree.addEventListener("click", () => setMode("free"));
 els.modeContest.addEventListener("click", () => setMode("contest"));
