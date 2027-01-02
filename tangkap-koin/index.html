@@ -610,8 +610,8 @@ function togglePause() {
   render();
   if (!paused) requestAnimationFrame(loop);
 }
-els.start.addEventListener("click", startGame);
-els.bigStart.addEventListener("click", startGame);
+els.start.addEventListener("click", () => startGame(false));
+els.bigStart.addEventListener("click", () => startGame(false));
 els.gateNext.addEventListener("pointerdown", beginGateAd);
 els.gateSkip.addEventListener("click", () => finishGate(false));
 els.pause.addEventListener("click", togglePause);
