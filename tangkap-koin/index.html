@@ -102,7 +102,7 @@
 
   <section class="card prize" id="account">
     <h2>Akun pemain</h2>
-    <p id="account-status">Belum login. Poin iklanmu masih tersimpan di perangkat ini saja. Daftar akun supaya poin tersimpan di server dan tidak hilang saat ganti HP.</p>
+    <p id="account-status">Belum login. Daftar atau login dulu untuk main, supaya poin iklanmu tersimpan di server dan tidak hilang saat ganti HP.</p>
     <div id="account-form">
       <p><input id="account-name" type="text" placeholder="Nama pemain" autocomplete="nickname" style="width:100%;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff"></p>
       <p><input id="account-email" type="email" placeholder="Email" autocomplete="email" style="width:100%;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff"></p>
@@ -465,6 +465,7 @@ let gateAdOpenedAt = 0;
 let gateWaitingReturn = false;
 let sbClient = null;
 let sbUser = null;
+let accountReady = false;
 try { if (window.supabase) sbClient = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey); } catch (e) {}
 async function claimAdPoints(openAd) {
   if (gateRewardClaimed) return false; gateRewardClaimed = true;
@@ -553,6 +554,14 @@ function showLevelGate() {
   beep(659, 0.14, "sine", 0.08); setTimeout(() => beep(988, 0.2, "sine", 0.08), 120);
 }
 function startGame(nextLevel) {
+  if (!nextLevel && sbClient && accountReady && !sbUser) {
+    playing = false;
+    els.msg.textContent = "Daftar atau login akun pemain dulu, baru bisa main. Poinmu tersimpan di server.";
+    const card = document.getElementById("account");
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => { const f = document.getElementById("account-name"); if (f) f.focus(); }, 600);
+    return;
+  }
   items = []; particles = []; floaters = [];
   if (!nextLevel) { score = 0; lives = 3; level = 1; }
   elapsed = 0; streak = 0; shake = 0; midGateShown = false;
@@ -626,21 +635,21 @@ const accEls = {
   login: document.getElementById("account-login"), logout: document.getElementById("account-logout")
 };
 async function refreshAccount() {
-  if (!sbClient) { accEls.status.textContent = "Akun pemain belum bisa dimuat. Poin tersimpan di perangkat ini."; return; }
+  if (!sbClient) { accountReady = true; accEls.status.textContent = "Akun pemain belum bisa dimuat. Poin tersimpan di perangkat ini."; return; }
   const { data } = await sbClient.auth.getSession();
   sbUser = data && data.session ? data.session.user : null;
   if (!sbUser) {
     accEls.form.hidden = false; accEls.logout.hidden = true;
     accEls.status.textContent = "Belum login. Poin iklanmu masih tersimpan di perangkat ini saja. Daftar akun supaya poin tersimpan di server dan tidak hilang saat ganti HP.";
     try { adPoints = parseInt(localStorage.getItem("tk_ad_points") || "0", 10) || 0; } catch (e) {}
-    showAdPoints(); return;
+    accountReady = true; showAdPoints(); return;
   }
   const name = (sbUser.user_metadata && sbUser.user_metadata.username) || sbUser.email;
   const ensured = await sbClient.rpc("ensure_player", { p_username: name });
   if (!ensured.error && ensured.data) adPoints = ensured.data.ad_points;
   accEls.form.hidden = true; accEls.logout.hidden = false;
   accEls.status.textContent = "Login sebagai " + name + ". Poin iklanmu tersimpan di server.";
-  showAdPoints();
+  accountReady = true; showAdPoints();
 }
 async function accountAuth(register) {
   if (!sbClient) return;
