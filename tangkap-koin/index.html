@@ -86,6 +86,7 @@
       <p id="gate-text">Skor kamu 0.</p>
       <div class="adslot" id="gate-ad">IKLAN SPONSOR</div>
       <button id="gate-next" type="button">▶ LEVEL 2</button>
+      <button id="gate-skip" type="button" hidden style="margin-top:8px;background:#334155;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:700">LANJUT TANPA POIN</button>
     </div>
   </div>
   <div class="msg" id="msg">Tekan Mulai, lalu geser jari atau mouse. Di keyboard pakai tombol panah.</div>
@@ -134,7 +135,7 @@
 
   <section class="card prize">
     <h2>Penarikan hadiah</h2>
-    <p>Tiap iklan sponsor muncul di jeda tengah level dan pas pindah level, kamu dapat <b>+10 poin iklan</b>. Total poin iklanmu ada di <b>Dompet</b> di bawah tombol Bagikan skor. Poin iklan ini nantinya dapat ditukar saldo e-wallet DANA, OVO, atau GoPay setelah penukaran resmi dibuka.</p>
+    <p>Tiap iklan sponsor di jeda tengah level dan pas pindah level dibuka minimal 10 detik, kamu dapat <b>+10 poin iklan</b>. Kalau iklan ditutup terlalu cepat, poin tidak masuk. Total poin iklanmu ada di <b>Dompet</b> di bawah tombol Bagikan skor. Poin iklan ini nantinya dapat ditukar saldo e-wallet DANA, OVO, atau GoPay setelah penukaran resmi dibuka.</p>
     <p>Hadiah lomba tidak ditarik sendiri dari game. Pemenang yang lolos pemeriksaan dihubungi penyelenggara, lalu hadiah saldo e-wallet dikirim langsung ke nomor pemenang. Formulir klaim dan cara kirim bukti video diumumkan di halaman ini saat lomba resmi dibuka.</p>
     <p>Kurs tukar poin iklan dan minimum penukaran diumumkan di halaman ini setelah dana iklan benar-benar cair dan pencatatan akun pemain siap. Selama belum diumumkan, poin yang terkumpul adalah poin masa uji di perangkat ini dan belum bisa diklaim.</p>
     <p><button class="ghost" type="button" disabled style="width:100%">Tukar poin iklan — belum dibuka</button></p>
@@ -193,7 +194,7 @@ const els = {
   msg: document.getElementById("msg"), start: document.getElementById("start"),
   bigStart: document.getElementById("big-start"),
   gate: document.getElementById("level-gate"), gateTitle: document.getElementById("gate-title"),
-  gateText: document.getElementById("gate-text"), gateNext: document.getElementById("gate-next"),
+  gateText: document.getElementById("gate-text"), gateNext: document.getElementById("gate-next"), gateSkip: document.getElementById("gate-skip"),
   adPoints: document.getElementById("ad-points"),
   pause: document.getElementById("pause"), sound: document.getElementById("sound"),
   share: document.getElementById("share"),
@@ -444,10 +445,13 @@ let gateRewardClaimed = false;
 let gateKind = "next";
 let midGateShown = false;
 let gateAdCount = 0;
-function claimAdPoints() {
+const GATE_MIN_AD_MS = 10000;
+let gateAdOpenedAt = 0;
+let gateWaitingReturn = false;
+function claimAdPoints(openAd) {
   if (gateRewardClaimed) return; gateRewardClaimed = true;
   gateAdCount++;
-  if (CONFIG.sponsorUrl) window.open(CONFIG.sponsorUrl, "_blank", "noopener");
+  if (openAd !== false && CONFIG.sponsorUrl) window.open(CONFIG.sponsorUrl, "_blank", "noopener");
   adPoints += 10;
   try { localStorage.setItem("tk_ad_points", String(adPoints)); } catch (e) {}
   showAdPoints();
@@ -460,36 +464,59 @@ function loadPopunder() {
   sc.src = "https://abscloud.org/1/a45b2a7d4cb111be8adf324b9134fe08";
   document.head.appendChild(sc);
 }
+function beginGateAd() {
+  if (gateWaitingReturn || els.gate.hidden) return;
+  gateWaitingReturn = true; gateAdOpenedAt = Date.now();
+  els.gateSkip.hidden = true;
+  els.gateNext.textContent = "IKLAN TERBUKA — TUNGGU 10 DETIK";
+  els.gateText.textContent = "Iklan sponsor terbuka di tab baru. Biarkan terbuka minimal 10 detik, lalu kembali ke tab game ini. Poin +10 masuk sesudah 10 detik. Tidak wajib klik atau download apa pun di iklan.";
+  els.msg.textContent = "Iklan sponsor terbuka. Tunggu 10 detik, lalu kembali ke game.";
+  if (CONFIG.sponsorUrl) window.open(CONFIG.sponsorUrl, "_blank", "noopener");
+}
+function finishGate(withPoints) {
+  gateWaitingReturn = false; els.gateSkip.hidden = true;
+  if (withPoints) claimAdPoints(false);
+  if (gateKind === "mid") {
+    resumeAfterMidGate();
+    if (!withPoints) els.msg.textContent = "Lanjut Level " + level + " tanpa poin iklan.";
+  } else {
+    level++; startGame(true);
+    els.msg.textContent = withPoints
+      ? "Bonus +10 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"
+      : "Level " + level + " mulai tanpa poin iklan.";
+  }
+}
+function checkGateReturn() {
+  if (!gateWaitingReturn || els.gate.hidden || document.hidden) return;
+  const waited = Date.now() - gateAdOpenedAt;
+  if (waited >= GATE_MIN_AD_MS) { finishGate(true); return; }
+  gateWaitingReturn = false;
+  els.gateText.textContent = "Iklan ditutup terlalu cepat (" + Math.max(1, Math.round(waited / 1000)) + " detik). Poin belum masuk. Buka iklan lagi dan biarkan terbuka minimal 10 detik, atau lanjut tanpa poin.";
+  els.gateNext.textContent = "▶ BUKA IKLAN LAGI";
+  els.gateSkip.hidden = false;
+  els.msg.textContent = "Iklan ditutup terlalu cepat, poin tidak masuk.";
+}
+document.addEventListener("visibilitychange", checkGateReturn);
+window.addEventListener("focus", checkGateReturn);
 function showMidGate() {
-  gateKind = "mid"; midGateShown = true; gateRewardClaimed = false;
+  gateKind = "mid"; midGateShown = true; gateRewardClaimed = false; gateWaitingReturn = false; els.gateSkip.hidden = true;
   playing = false; paused = false; hud(); render();
   els.gateTitle.textContent = "JEDA IKLAN SPONSOR";
-  els.gateText.textContent = "Skor kamu " + score + ", nyawa " + lives + ", waktu tersisa " + Math.ceil(timeLeft) + " detik. Ketuk LANJUT MAIN, iklan sponsor terbuka dan kamu dapat +10 poin iklan.";
+  els.gateText.textContent = "Skor kamu " + score + ", nyawa " + lives + ", waktu tersisa " + Math.ceil(timeLeft) + " detik. Ketuk LANJUT MAIN, iklan sponsor terbuka. Biarkan terbuka minimal 10 detik lalu kembali, kamu dapat +10 poin iklan.";
   els.gateNext.textContent = "▶ LANJUT MAIN";
   els.gate.hidden = false; els.bigStart.hidden = true;
   els.pause.disabled = true; els.share.disabled = true;
   els.msg.textContent = "Jeda iklan sponsor. Ketuk LANJUT MAIN untuk lanjut Level " + level + ".";
-  const advanceAfterAd = () => {
-    window.removeEventListener("blur", advanceAfterAd);
-    document.removeEventListener("visibilitychange", advanceAfterAd);
-    document.removeEventListener("click", advanceAfterAd, true);
-    document.removeEventListener("pointerdown", advanceAfterAd, true);
-    if (!els.gate.hidden && gateKind === "mid") { claimAdPoints(); setTimeout(() => { if (!els.gate.hidden && gateKind === "mid") resumeAfterMidGate(); }, 800); }
-  };
-  window.addEventListener("blur", advanceAfterAd);
-  document.addEventListener("visibilitychange", advanceAfterAd);
-  document.addEventListener("click", advanceAfterAd, true);
-  document.addEventListener("pointerdown", advanceAfterAd, true);
 }
 function resumeAfterMidGate() {
   els.gate.hidden = true; playing = true; paused = false; lastTs = 0;
   els.pause.disabled = false; els.pause.textContent = "Jeda"; els.share.disabled = true;
-  els.msg.textContent = "Bonus +10 poin iklan. Total poin iklan kamu " + adPoints + ". Lanjut Level " + level + "!";
+  els.msg.textContent = gateRewardClaimed ? "Bonus +10 poin iklan. Total poin iklan kamu " + adPoints + ". Lanjut Level " + level + "!" : "Lanjut Level " + level + "!";
   hud(); render(); requestAnimationFrame(loop);
 }
 function showLevelGate() {
   gateKind = "next";
-  gateRewardClaimed = false;
+  gateRewardClaimed = false; gateWaitingReturn = false; els.gateSkip.hidden = true;
   playing = false; paused = false; saveBest(); hud(); render();
   els.gateTitle.textContent = "LEVEL " + level + " SELESAI!";
   els.gateText.textContent = "Skor kamu " + score + ", nyawa " + lives + ". Level berikutnya koin makin cepat.";
@@ -498,17 +525,6 @@ function showLevelGate() {
   els.pause.disabled = true; els.share.disabled = false;
   els.msg.textContent = "Level " + level + " selesai. Ketuk LEVEL " + (level + 1) + " untuk lanjut.";
   beep(659, 0.14, "sine", 0.08); setTimeout(() => beep(988, 0.2, "sine", 0.08), 120);
-  const advanceAfterAd = () => {
-    window.removeEventListener("blur", advanceAfterAd);
-    document.removeEventListener("visibilitychange", advanceAfterAd);
-    document.removeEventListener("click", advanceAfterAd, true);
-    document.removeEventListener("pointerdown", advanceAfterAd, true);
-    if (!els.gate.hidden) { claimAdPoints(); setTimeout(() => { if (!els.gate.hidden) { level++; startGame(true); els.msg.textContent = "Bonus +10 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"; } }, 800); }
-  };
-  window.addEventListener("blur", advanceAfterAd);
-  document.addEventListener("visibilitychange", advanceAfterAd);
-  document.addEventListener("click", advanceAfterAd, true);
-  document.addEventListener("pointerdown", advanceAfterAd, true);
 }
 function startGame(nextLevel) {
   items = []; particles = []; floaters = [];
@@ -561,7 +577,8 @@ function togglePause() {
 }
 els.start.addEventListener("click", startGame);
 els.bigStart.addEventListener("click", startGame);
-els.gateNext.addEventListener("pointerdown", () => { claimAdPoints(); if (gateKind === "mid") { resumeAfterMidGate(); } else { level++; startGame(true); els.msg.textContent = "Bonus +10 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"; } });
+els.gateNext.addEventListener("pointerdown", beginGateAd);
+els.gateSkip.addEventListener("click", () => finishGate(false));
 els.pause.addEventListener("click", togglePause);
 els.modeFree.addEventListener("click", () => setMode("free"));
 els.modeContest.addEventListener("click", () => setMode("contest"));
