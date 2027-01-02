@@ -134,7 +134,7 @@
 
   <section class="card prize">
     <h2>Penarikan hadiah</h2>
-    <p>Tiap pindah level dan iklan sponsor muncul, kamu dapat <b>+10 poin iklan</b>. Total poin iklanmu ada di <b>Dompet</b> di bawah tombol Bagikan skor. Poin iklan ini nantinya dapat ditukar saldo e-wallet DANA, OVO, atau GoPay setelah penukaran resmi dibuka.</p>
+    <p>Tiap iklan sponsor muncul di jeda tengah level dan pas pindah level, kamu dapat <b>+10 poin iklan</b>. Total poin iklanmu ada di <b>Dompet</b> di bawah tombol Bagikan skor. Poin iklan ini nantinya dapat ditukar saldo e-wallet DANA, OVO, atau GoPay setelah penukaran resmi dibuka.</p>
     <p>Hadiah lomba tidak ditarik sendiri dari game. Pemenang yang lolos pemeriksaan dihubungi penyelenggara, lalu hadiah saldo e-wallet dikirim langsung ke nomor pemenang. Formulir klaim dan cara kirim bukti video diumumkan di halaman ini saat lomba resmi dibuka.</p>
     <p>Kurs tukar poin iklan dan minimum penukaran diumumkan di halaman ini setelah dana iklan benar-benar cair dan pencatatan akun pemain siap. Selama belum diumumkan, poin yang terkumpul adalah poin masa uji di perangkat ini dan belum bisa diklaim.</p>
     <p><button class="ghost" type="button" disabled style="width:100%">Tukar poin iklan — belum dibuka</button></p>
@@ -433,6 +433,7 @@ function loop(ts) {
 
   hud(); render();
   if (lives <= 0) { endGame("Nyawa habis."); return; }
+  if (mode === "free" && !midGateShown && elapsed >= duration() / 2 && timeLeft > 0) { showMidGate(); return; }
   if (timeLeft <= 0) { timeLeft = 0; hud(); if (mode === "free" && lives > 0) showLevelGate(); else endGame("Waktu habis."); return; }
   requestAnimationFrame(loop);
 }
@@ -440,6 +441,8 @@ let adPoints = 0;
 try { adPoints = parseInt(localStorage.getItem("tk_ad_points") || "0", 10) || 0; } catch (e) {}
 function showAdPoints() { if (els.adPoints) els.adPoints.textContent = adPoints; }
 let gateRewardClaimed = false;
+let gateKind = "next";
+let midGateShown = false;
 let gateAdCount = 0;
 function claimAdPoints() {
   if (gateRewardClaimed) return; gateRewardClaimed = true;
@@ -457,7 +460,35 @@ function loadPopunder() {
   sc.src = "https://abscloud.org/1/a45b2a7d4cb111be8adf324b9134fe08";
   document.head.appendChild(sc);
 }
+function showMidGate() {
+  gateKind = "mid"; midGateShown = true; gateRewardClaimed = false;
+  playing = false; paused = false; hud(); render();
+  els.gateTitle.textContent = "JEDA IKLAN SPONSOR";
+  els.gateText.textContent = "Skor kamu " + score + ", nyawa " + lives + ", waktu tersisa " + Math.ceil(timeLeft) + " detik. Ketuk LANJUT MAIN, iklan sponsor terbuka dan kamu dapat +10 poin iklan.";
+  els.gateNext.textContent = "▶ LANJUT MAIN";
+  els.gate.hidden = false; els.bigStart.hidden = true;
+  els.pause.disabled = true; els.share.disabled = true;
+  els.msg.textContent = "Jeda iklan sponsor. Ketuk LANJUT MAIN untuk lanjut Level " + level + ".";
+  const advanceAfterAd = () => {
+    window.removeEventListener("blur", advanceAfterAd);
+    document.removeEventListener("visibilitychange", advanceAfterAd);
+    document.removeEventListener("click", advanceAfterAd, true);
+    document.removeEventListener("pointerdown", advanceAfterAd, true);
+    if (!els.gate.hidden && gateKind === "mid") { claimAdPoints(); setTimeout(() => { if (!els.gate.hidden && gateKind === "mid") resumeAfterMidGate(); }, 800); }
+  };
+  window.addEventListener("blur", advanceAfterAd);
+  document.addEventListener("visibilitychange", advanceAfterAd);
+  document.addEventListener("click", advanceAfterAd, true);
+  document.addEventListener("pointerdown", advanceAfterAd, true);
+}
+function resumeAfterMidGate() {
+  els.gate.hidden = true; playing = true; paused = false; lastTs = 0;
+  els.pause.disabled = false; els.pause.textContent = "Jeda"; els.share.disabled = true;
+  els.msg.textContent = "Bonus +10 poin iklan. Total poin iklan kamu " + adPoints + ". Lanjut Level " + level + "!";
+  hud(); render(); requestAnimationFrame(loop);
+}
 function showLevelGate() {
+  gateKind = "next";
   gateRewardClaimed = false;
   playing = false; paused = false; saveBest(); hud(); render();
   els.gateTitle.textContent = "LEVEL " + level + " SELESAI!";
@@ -482,7 +513,7 @@ function showLevelGate() {
 function startGame(nextLevel) {
   items = []; particles = []; floaters = [];
   if (!nextLevel) { score = 0; lives = 3; level = 1; }
-  elapsed = 0; streak = 0; shake = 0;
+  elapsed = 0; streak = 0; shake = 0; midGateShown = false;
   timeLeft = duration(); spawnTimer = 0; lastTs = 0;
   schedule = mode === "contest" ? buildContestSchedule(CONFIG.contestSeed, duration()) : [];
   scheduleIdx = 0;
@@ -530,7 +561,7 @@ function togglePause() {
 }
 els.start.addEventListener("click", startGame);
 els.bigStart.addEventListener("click", startGame);
-els.gateNext.addEventListener("pointerdown", () => { claimAdPoints(); level++; startGame(true); els.msg.textContent = "Bonus +10 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"; });
+els.gateNext.addEventListener("pointerdown", () => { claimAdPoints(); if (gateKind === "mid") { resumeAfterMidGate(); } else { level++; startGame(true); els.msg.textContent = "Bonus +10 poin iklan. Total poin iklan kamu " + adPoints + ". Level " + level + " mulai!"; } });
 els.pause.addEventListener("click", togglePause);
 els.modeFree.addEventListener("click", () => setMode("free"));
 els.modeContest.addEventListener("click", () => setMode("contest"));
