@@ -100,10 +100,22 @@
     <button class="ghost" id="share" type="button" style="flex:1" disabled>Bagikan skor</button>
   </div>
 
+  <section class="card prize" id="account">
+    <h2>Akun pemain</h2>
+    <p id="account-status">Belum login. Poin iklanmu masih tersimpan di perangkat ini saja. Daftar akun supaya poin tersimpan di server dan tidak hilang saat ganti HP.</p>
+    <div id="account-form">
+      <p><input id="account-name" type="text" placeholder="Nama pemain" autocomplete="nickname" style="width:100%;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff"></p>
+      <p><input id="account-email" type="email" placeholder="Email" autocomplete="email" style="width:100%;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff"></p>
+      <p><input id="account-password" type="password" placeholder="Kata sandi (minimal 6 karakter)" autocomplete="current-password" style="width:100%;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff"></p>
+      <p style="display:flex;gap:8px"><button class="main" id="account-register" type="button" style="flex:1">Daftar</button><button class="ghost" id="account-login" type="button" style="flex:1">Login</button></p>
+    </div>
+    <p><button class="ghost" id="account-logout" type="button" hidden style="width:100%">Keluar akun</button></p>
+  </section>
+
   <section class="card prize" id="wallet">
     <h2>Dompet</h2>
     <p style="font-size:20px"><b>Poin iklan: <span id="ad-points">0</span></b></p>
-    <p>Saldo e-wallet: <b>Rp0</b> — penukaran poin belum dibuka. Kurs tukar dan minimum penukaran diumumkan di halaman ini setelah dana iklan cair dan pencatatan akun pemain siap.</p>
+    <p>Saldo e-wallet: <b>Rp0</b> — penukaran poin belum dibuka. Kurs tukar dan minimum penukaran diumumkan di halaman ini setelah dana iklan cair.</p>
     <p><button class="ghost" type="button" disabled style="width:100%">Tukar poin jadi saldo — belum dibuka</button></p>
   </section>
 
@@ -137,7 +149,7 @@
     <h2>Penarikan hadiah</h2>
     <p>Tiap iklan sponsor di jeda tengah level dan pas pindah level dibuka minimal 10 detik, kamu dapat <b>+10 poin iklan</b>. Kalau iklan ditutup terlalu cepat, poin tidak masuk. Total poin iklanmu ada di <b>Dompet</b> di bawah tombol Bagikan skor. Poin iklan ini nantinya dapat ditukar saldo e-wallet DANA, OVO, atau GoPay setelah penukaran resmi dibuka.</p>
     <p>Hadiah lomba tidak ditarik sendiri dari game. Pemenang yang lolos pemeriksaan dihubungi penyelenggara, lalu hadiah saldo e-wallet dikirim langsung ke nomor pemenang. Formulir klaim dan cara kirim bukti video diumumkan di halaman ini saat lomba resmi dibuka.</p>
-    <p>Kurs tukar poin iklan dan minimum penukaran diumumkan di halaman ini setelah dana iklan benar-benar cair dan pencatatan akun pemain siap. Selama belum diumumkan, poin yang terkumpul adalah poin masa uji di perangkat ini dan belum bisa diklaim.</p>
+    <p>Kurs tukar poin iklan dan minimum penukaran diumumkan di halaman ini setelah dana iklan benar-benar cair dan pencatatan akun pemain siap. Poin pemain yang login tersimpan di server. Selama kurs belum diumumkan, poin belum bisa ditukar.</p>
     <p><button class="ghost" type="button" disabled style="width:100%">Tukar poin iklan — belum dibuka</button></p>
     <p><button class="ghost" type="button" disabled style="width:100%">Tarik hadiah lomba — belum dibuka</button></p>
     <p>Penyelenggara tidak pernah meminta PIN, OTP, atau kata sandi. Hati-hati penipuan yang mengatasnamakan lomba ini.</p>
@@ -172,6 +184,7 @@
   </footer>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 /* ===== Konfigurasi publish =====
@@ -180,6 +193,8 @@
    prizeStatus: ubah hanya setelah dana hadiah benar-benar tersedia. */
 const CONFIG = {
   sponsorUrl: "https://asiafilm.org/4/4ef8a17ee8f92d23dedc8e9c13d46b0e",
+  supabaseUrl: "https://dxdmxaobajttjbokyjsw.supabase.co",
+  supabaseKey: "sb_publishable_ECJloAJV_a3qywCQELlWOQ_RgCzdHuJ",
   contestCode: "LATIHAN-01",
   contestSeed: 20270101,
   prizeStatus: "Sedang dikumpulkan dari hasil iklan."
@@ -448,13 +463,24 @@ let gateAdCount = 0;
 const GATE_MIN_AD_MS = 10000;
 let gateAdOpenedAt = 0;
 let gateWaitingReturn = false;
-function claimAdPoints(openAd) {
-  if (gateRewardClaimed) return; gateRewardClaimed = true;
+let sbClient = null;
+let sbUser = null;
+try { if (window.supabase) sbClient = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey); } catch (e) {}
+async function claimAdPoints(openAd) {
+  if (gateRewardClaimed) return false; gateRewardClaimed = true;
   gateAdCount++;
   if (openAd !== false && CONFIG.sponsorUrl) window.open(CONFIG.sponsorUrl, "_blank", "noopener");
+  if (sbClient && sbUser) {
+    const { data, error } = await sbClient.rpc("claim_ad_points");
+    if (!error && data) { adPoints = data.ad_points; showAdPoints(); return true; }
+    gateRewardClaimed = false;
+    els.msg.textContent = "Poin server belum masuk: " + (error ? error.message : "coba lagi") + ".";
+    return false;
+  }
   adPoints += 10;
   try { localStorage.setItem("tk_ad_points", String(adPoints)); } catch (e) {}
   showAdPoints();
+  return true;
 }
 let popunderLoaded = false;
 function loadPopunder() {
@@ -473,9 +499,9 @@ function beginGateAd() {
   els.msg.textContent = "Iklan sponsor terbuka. Tunggu 10 detik, lalu kembali ke game.";
   if (CONFIG.sponsorUrl) window.open(CONFIG.sponsorUrl, "_blank", "noopener");
 }
-function finishGate(withPoints) {
+async function finishGate(withPoints) {
   gateWaitingReturn = false; els.gateSkip.hidden = true;
-  if (withPoints) claimAdPoints(false);
+  if (withPoints) withPoints = await claimAdPoints(false);
   if (gateKind === "mid") {
     resumeAfterMidGate();
     if (!withPoints) els.msg.textContent = "Lanjut Level " + level + " tanpa poin iklan.";
@@ -593,6 +619,45 @@ els.share.addEventListener("click", async () => {
     else { await navigator.clipboard.writeText(text + " " + location.href); els.msg.textContent = "Teks skor disalin. Tempel di postingan kamu."; }
   } catch (e) {}
 });
+const accEls = {
+  status: document.getElementById("account-status"), form: document.getElementById("account-form"),
+  name: document.getElementById("account-name"), email: document.getElementById("account-email"),
+  password: document.getElementById("account-password"), register: document.getElementById("account-register"),
+  login: document.getElementById("account-login"), logout: document.getElementById("account-logout")
+};
+async function refreshAccount() {
+  if (!sbClient) { accEls.status.textContent = "Akun pemain belum bisa dimuat. Poin tersimpan di perangkat ini."; return; }
+  const { data } = await sbClient.auth.getSession();
+  sbUser = data && data.session ? data.session.user : null;
+  if (!sbUser) {
+    accEls.form.hidden = false; accEls.logout.hidden = true;
+    accEls.status.textContent = "Belum login. Poin iklanmu masih tersimpan di perangkat ini saja. Daftar akun supaya poin tersimpan di server dan tidak hilang saat ganti HP.";
+    try { adPoints = parseInt(localStorage.getItem("tk_ad_points") || "0", 10) || 0; } catch (e) {}
+    showAdPoints(); return;
+  }
+  const name = (sbUser.user_metadata && sbUser.user_metadata.username) || sbUser.email;
+  const ensured = await sbClient.rpc("ensure_player", { p_username: name });
+  if (!ensured.error && ensured.data) adPoints = ensured.data.ad_points;
+  accEls.form.hidden = true; accEls.logout.hidden = false;
+  accEls.status.textContent = "Login sebagai " + name + ". Poin iklanmu tersimpan di server.";
+  showAdPoints();
+}
+async function accountAuth(register) {
+  if (!sbClient) return;
+  const email = accEls.email.value.trim(), password = accEls.password.value, name = accEls.name.value.trim();
+  if (!email || password.length < 6) { accEls.status.textContent = "Isi email dan kata sandi minimal 6 karakter."; return; }
+  accEls.status.textContent = register ? "Mendaftarkan akun..." : "Login...";
+  const result = register
+    ? await sbClient.auth.signUp({ email, password, options: { data: { username: name || email.split("@")[0] } } })
+    : await sbClient.auth.signInWithPassword({ email, password });
+  if (result.error) { accEls.status.textContent = "Gagal: " + result.error.message; return; }
+  if (register && !result.data.session) { accEls.status.textContent = "Akun dibuat. Cek email untuk konfirmasi, lalu login di sini."; return; }
+  await refreshAccount();
+}
+accEls.register.addEventListener("click", () => accountAuth(true));
+accEls.login.addEventListener("click", () => accountAuth(false));
+accEls.logout.addEventListener("click", async () => { if (sbClient) await sbClient.auth.signOut(); sbUser = null; refreshAccount(); });
+refreshAccount();
 showAdPoints(); hud(); render();
 </script>
   <!-- ADSTERRA SOCIAL BAR -->
